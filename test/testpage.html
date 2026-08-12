@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Emoji Autocomplete — manual test page</title>
+    <style>
+      body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+             max-width: 640px; margin: 40px auto; padding: 0 16px; color: #1f2328; }
+      label { display: block; margin: 18px 0 4px; font-weight: 600; }
+      small { font-weight: 400; color: #6b7280; }
+      input, textarea, [contenteditable] {
+        width: 100%; padding: 8px 10px; font: inherit; box-sizing: border-box;
+        border: 1px solid #ccd0d5; border-radius: 6px; background: #fff;
+      }
+      [contenteditable] { min-height: 70px; }
+      ul { color: #444; }
+      code { background: #f2f3f5; padding: 1px 4px; border-radius: 4px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #16181d; color: #e6e8eb; }
+        input, textarea, [contenteditable] { background: #21232a; color: #e6e8eb; border-color: #3a3d45; }
+        code { background: #2a2d34; }
+        ul { color: #b9bec7; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Emoji Autocomplete — manual test page</h1>
+    <p>Serve this over http (<code>python3 -m http.server</code>) — content scripts don't run on
+      <code>file://</code> unless you tick "Allow access to file URLs" for the extension.</p>
+
+    <ul>
+      <li>Type <code>hello :sob:</code> → <code>hello 😭</code></li>
+      <li>Type <code>:fi</code> → popup; <code>↑↓</code>, <code>Enter</code>/<code>Tab</code>, <code>Esc</code></li>
+      <li>These must stay untouched: <code>12:30:</code>, <code>http://x.com</code>, <code>a:b:</code>,
+        <code>::</code>, <code>:notacode:</code></li>
+    </ul>
+
+    <label for="text">Plain input</label>
+    <input id="text" type="text" placeholder=":sob:" />
+
+    <label for="area">Textarea <small>— multi-line, checks popup placement per line</small></label>
+    <textarea id="area" rows="5" placeholder=":joy::fire: nice :100:!"></textarea>
+
+    <label for="ce">Contenteditable <small>— the Discord/Slack-style case</small></label>
+    <div id="ce" contenteditable="true"></div>
+
+    <label for="pass">Password <small>— must be ignored</small></label>
+    <input id="pass" type="password" />
+
+    <label for="off">Opted out via <code>data-emoji-autocomplete="off"</code> <small>— must be ignored</small></label>
+    <div id="off" data-emoji-autocomplete="off" contenteditable="true"></div>
+
+    <label for="scroll">Inside a scroll container <small>— popup should follow the caret</small></label>
+    <div id="scroll" style="height: 120px; overflow: auto; border: 1px dashed #ccd0d5; padding: 8px">
+      <div style="height: 90px"></div>
+      <textarea rows="3" style="width: 100%"></textarea>
+      <div style="height: 90px"></div>
+    </div>
+  </body>
+</html>
