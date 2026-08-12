@@ -34,10 +34,8 @@ def write_png(path, width, height, rows):
         fh.write(png)
 
 
-def sample(x, y, size):
-    """Colour of the icon at (x, y) in a size x size canvas, or None for empty."""
-    cx = cy = size / 2
-    r = size * 0.47
+def sample(x, y, cx, cy, r):
+    """Colour of the face at (x, y) for a circle of radius r at (cx, cy), or None."""
     dx, dy = x - cx, y - cy
     dist = math.hypot(dx, dy)
     if dist > r:
@@ -65,17 +63,23 @@ def sample(x, y, size):
     return tuple(round(FACE_TOP[i] + (FACE_BOTTOM[i] - FACE_TOP[i]) * t) for i in range(3))
 
 
-def render(size):
+def render(width, height=None, radius=None, background=None):
+    """Draw the face centred on a canvas, optionally over an opaque background."""
+    height = height or width
+    cx, cy = width / 2, height / 2
+    r = radius if radius is not None else min(width, height) * 0.47
     rows = []
-    for py in range(size):
+    for py in range(height):
         row = []
-        for px in range(size):
+        for px in range(width):
             acc = [0, 0, 0, 0]
             for sy in range(SS):
                 for sx in range(SS):
                     x = px + (sx + 0.5) / SS
                     y = py + (sy + 0.5) / SS
-                    color = sample(x, y, size)
+                    color = sample(x, y, cx, cy, r)
+                    if color is None and background is not None:
+                        color = background(x, y, width, height)
                     if color is not None:
                         acc[0] += color[0]
                         acc[1] += color[1]
@@ -93,13 +97,31 @@ def render(size):
     return rows
 
 
+def promo_background(x, y, width, height):
+    """Soft diagonal wash behind the face on the store promo tile."""
+    t = min(1.0, max(0.0, (x / width + y / height) / 2))
+    top, bottom = (255, 248, 230), (255, 226, 168)
+    return tuple(round(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
+
+
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "icons"
     os.makedirs(out_dir, exist_ok=True)
     for size in (16, 32, 48, 128):
         path = os.path.join(out_dir, f"icon{size}.png")
-        write_png(path, size, size, render(size))
+        # The store wants a circular listing icon at 85-90% of the canvas, with
+        # the rest transparent padding; toolbar sizes stay full-bleed.
+        radius = size * 0.4375 if size == 128 else None
+        write_png(path, size, size, render(size, radius=radius))
         print(f"wrote {path}")
+
+    # Chrome Web Store small promo tile — a listing asset, so it is kept out of
+    # the icons directory that gets packaged into the extension.
+    store_dir = sys.argv[2] if len(sys.argv) > 2 else "store"
+    os.makedirs(store_dir, exist_ok=True)
+    promo = os.path.join(store_dir, "promo-440x280.png")
+    write_png(promo, 440, 280, render(440, 280, radius=95, background=promo_background))
+    print(f"wrote {promo}")
 
 
 if __name__ == "__main__":
