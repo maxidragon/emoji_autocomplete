@@ -1,0 +1,183 @@
+name: Publish to Chrome Web Store
+
+# Publishes on a GitHub release. Pre-releases are uploaded to the store as a
+# draft but not published, so you can eyeball them in the dashboard first.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish after uploading (off = upload as a draft only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # attach the packaged zip to the release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the release tag matches manifest.json
+        id: version
+        run: |
+          set -euo pipefail
+          manifest_version=$(jq -r .version manifest.json)
+          echo "version=$manifest_version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "release" ]; then
+            tag_version="${GITHUB_REF_NAME#v}"
+            if [ "$tag_version" != "$manifest_version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME says $tag_version but manifest.json says $manifest_version." \
+                   "Bump the version in manifest.json and re-tag — the store rejects a version it already has."
+              exit 1
+            fi
+          fi
+
+      - name: Package
+        id: package
+        run: |
+          set -euo pipefail
+          zip_name="emoji-autocomplete-${{ steps.version.outputs.version }}.zip"
+          mkdir -p dist
+          # manifest.json must sit at the root of the archive.
+          zip -r "dist/$zip_name" manifest.json src icons -x '*.DS_Store'
+          echo "zip=dist/$zip_name" >> "$GITHUB_OUTPUT"
+          unzip -l "dist/$zip_name"
+
+      - name: Attach the zip to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "${{ steps.package.outputs.zip }}" --clobber
+
+      - name: Mint a Chrome Web Store access token
+        env:
+          # Preferred: a Google Cloud service account key (JSON), which does not expire.
+          SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+          # Fallback: a classic OAuth client + refresh token.
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          node <<'NODE'
+          const crypto = require('node:crypto');
+          const fs = require('node:fs');
+
+          const SCOPE = 'https://www.googleapis.com/auth/chromewebstore';
+          const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+          async function tokenFromServiceAccount(raw) {
+            const key = JSON.parse(raw);
+            const now = Math.floor(Date.now() / 1000);
+            const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+            const signingInput =
+              `${b64({ alg: 'RS256', typ: 'JWT' })}.` +
+              b64({ iss: key.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 });
+            const signature = crypto
+              .createSign('RSA-SHA256')
+              .update(signingInput)
+              .sign(key.private_key)
+              .toString('base64url');
+            return post({
+              grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+              assertion: `${signingInput}.${signature}`,
+            });
+          }
+
+          function tokenFromRefreshToken() {
+            return post({
+              grant_type: 'refresh_token',
+              client_id: process.env.CLIENT_ID,
+              client_secret: process.env.CLIENT_SECRET,
+              refresh_token: process.env.REFRESH_TOKEN,
+            });
+          }
+
+          async function post(params) {
+            const res = await fetch(TOKEN_URL, {
+              method: 'POST',
+              headers: { 'content-type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams(params),
+            });
+            const body = await res.json();
+            if (!body.access_token) {
+              console.error('Token request failed:', JSON.stringify(body));
+              process.exit(1);
+            }
+            return body.access_token;
+          }
+
+          async function main() {
+            const { SERVICE_ACCOUNT_KEY, CLIENT_ID, REFRESH_TOKEN } = process.env;
+            let token;
+            if (SERVICE_ACCOUNT_KEY) {
+              token = await tokenFromServiceAccount(SERVICE_ACCOUNT_KEY);
+            } else if (CLIENT_ID && REFRESH_TOKEN) {
+              token = await tokenFromRefreshToken();
+            } else {
+              console.error('::error::Set either CWS_SERVICE_ACCOUNT_KEY, or CWS_CLIENT_ID + CWS_CLIENT_SECRET + CWS_REFRESH_TOKEN.');
+              process.exit(1);
+            }
+            console.log(`::add-mask::${token}`);
+            fs.appendFileSync(process.env.GITHUB_ENV, `CWS_TOKEN=${token}\n`);
+          }
+
+          main().catch((err) => {
+            console.error(`::error::Could not get a Chrome Web Store access token: ${err}`);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Upload the package to the store
+        env:
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          set -euo pipefail
+          response=$(curl -sS -X POST \
+            -H "Authorization: Bearer $CWS_TOKEN" \
+            -T "${{ steps.package.outputs.zip }}" \
+            "https://chromewebstore.googleapis.com/upload/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:upload")
+          echo "$response" | jq .
+          state=$(echo "$response" | jq -r '.uploadState // "UNKNOWN"')
+          if echo "$response" | jq -e '.error' >/dev/null || [ "$state" = "FAILURE" ]; then
+            echo "::error::Upload rejected by the Chrome Web Store."
+            exit 1
+          fi
+
+      # Pre-releases stop here: the new version sits as a draft in the dashboard.
+      - name: Publish
+        if: >-
+          (github.event_name == 'release' && github.event.release.prerelease == false) ||
+          (github.event_name == 'workflow_dispatch' && inputs.publish)
+        env:
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          set -euo pipefail
+          response=$(curl -sS -X POST \
+            -H "Authorization: Bearer $CWS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"publishType": "DEFAULT_PUBLISH"}' \
+            "https://chromewebstore.googleapis.com/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:publish")
+          echo "$response" | jq .
+          if echo "$response" | jq -e '.error' >/dev/null; then
+            echo "::error::Publish call failed."
+            exit 1
+          fi
+          echo "### Submitted to the Chrome Web Store :rocket:" >> "$GITHUB_STEP_SUMMARY"
+          echo "Version \`${{ steps.version.outputs.version }}\` is now in review." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report store status
+        if: always() && env.CWS_TOKEN != ''
+        continue-on-error: true
+        env:
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          curl -sS -X GET \
+            -H "Authorization: Bearer $CWS_TOKEN" \
+            "https://chromewebstore.googleapis.com/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:fetchStatus" | jq .
