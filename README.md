@@ -7,7 +7,7 @@ Two behaviours:
 1. **Auto-replace** — finish a shortcode with the closing colon (`:fire:`) and it becomes 🔥 immediately.
 2. **Suggestion popup** — after `:fi` a Discord-style list appears; `↑`/`↓` to navigate, `Enter` or `Tab` to insert, `Esc` to dismiss.
 
-2122 shortcodes are bundled (no network calls, nothing leaves the browser): the popular Discord/GitHub aliases (`:sob:`, `:joy:`, `:+1:`, `:100:`, `:shrug:`, `:flag_pl:`) plus every emoji's Unicode name (`:loudly_crying_face:`, `:rolling_on_the_floor_laughing:`).
+2122 shortcodes are bundled (no network calls, nothing leaves the browser — see [PRIVACY.md](PRIVACY.md)): the popular Discord/GitHub aliases (`:sob:`, `:joy:`, `:+1:`, `:100:`, `:shrug:`, `:flag_pl:`) plus every emoji's Unicode name (`:loudly_crying_face:`, `:rolling_on_the_floor_laughing:`).
 
 ## Install
 
