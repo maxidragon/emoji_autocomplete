@@ -52,15 +52,16 @@ Suggestions are ranked by a curated popularity order, and emoji you pick often f
 ## Layout
 
 ```
-manifest.json         MV3 manifest
-src/emoji-data.js     generated shortcode → emoji table
-src/content.js        matching, replacement, popup
-src/popup.html/.js    toolbar settings UI
-icons/                generated smiley icons
-store/                Chrome Web Store listing art (not packaged)
-tools/gen_emoji.py    regenerates src/emoji-data.js
-tools/gen_icons.py    regenerates icons/ and store/
-test/testpage.html    scratch page with each field type, for manual checks
+manifest.json              MV3 manifest
+src/emoji-data.js          generated shortcode → emoji table
+src/content.js             matching, replacement, popup
+src/popup.html/.js         toolbar settings UI
+icons/                     generated smiley icons
+store/                     Chrome Web Store listing art (not packaged)
+tools/gen_emoji.py         regenerates src/emoji-data.js
+tools/gen_icons.py         regenerates icons/ and store/
+tools/shoot_screenshot.mjs re-shoots store/screenshot-1280x800.png
+test/testpage.html         scratch page with each field type, for manual checks
 ```
 
 Both generators are stdlib-only Python:
@@ -72,8 +73,13 @@ python3 tools/gen_icons.py icons store
 
 To add or rename a shortcode, edit the `CURATED` block in `tools/gen_emoji.py` (its order doubles as the ranking) and re-run it.
 
+The listing screenshot is a real capture, not a mockup: `store/screenshot.html` stages a mock
+chat app and loads `src/content.js` into it, and `tools/shoot_screenshot.mjs` drives Chrome
+through Playwright to type `:part` and shoot the result at 1280x800. It needs `playwright-core`
+on `NODE_PATH` and uses the installed Chrome, so nothing is downloaded.
+
 ## Status
 
 Chrome 151 blocks `--load-extension` under automation, so the extension itself hasn't been exercised as an installed extension. `content.js` guards every `chrome.*` call, though, so it can be injected into a plain page for testing — that pass confirmed auto-replace in `<input>`, `<textarea>`, contenteditable, a React-style controlled input and a normalising editor, plus the must-not-trigger cases.
 
-The suggestion popup's `Enter`/`Tab` accept has not been verified since it was last fixed. `test/testpage.html` has one of each field type side by side.
+Shooting the store screenshot drove the popup for real, which confirmed that the suggestion list renders against a contenteditable composer and that `↑`/`↓` moves the selection. The `Enter`/`Tab` accept still hasn't been verified since it was last fixed. `test/testpage.html` has one of each field type side by side.

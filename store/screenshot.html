@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Emoji Autocomplete — store screenshot</title>
+    <!--
+      Source for store/screenshot-1280x800.png (Chrome Web Store listing).
+      The suggestion popup in the shot is the real one: this page loads
+      src/emoji-data.js + src/content.js and the capture script types into the
+      composer for real. Re-shoot with tools/shoot_screenshot.mjs.
+    -->
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        width: 1280px;
+        height: 800px;
+        overflow: hidden;
+        font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #3d2a12;
+        background: #fff9ec;
+      }
+      .stage {
+        position: relative;
+        width: 1280px;
+        height: 800px;
+        padding: 54px 0 0;
+        background:
+          radial-gradient(900px 520px at 78% -12%, #ffd76b 0%, rgba(255, 215, 107, 0) 62%),
+          radial-gradient(700px 460px at 6% 108%, #ffe3a0 0%, rgba(255, 227, 160, 0) 60%),
+          linear-gradient(160deg, #fffaf0 0%, #ffeec7 100%);
+      }
+
+      /* ------------------------------------------------------------ header */
+
+      header { width: 1000px; margin: 0 auto; }
+      .badge {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        color: #7a5a20;
+      }
+      .badge img { width: 30px; height: 30px; display: block; }
+      h1 {
+        margin: 16px 0 10px;
+        font-size: 42px;
+        line-height: 1.14;
+        font-weight: 700;
+        letter-spacing: -0.022em;
+      }
+      h1 code {
+        font: 600 37px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        padding: 2px 8px 4px;
+        border-radius: 8px;
+        background: rgba(61, 42, 18, 0.075);
+      }
+      h1 .em {
+        font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+        font-size: 38px;
+      }
+      .sub {
+        margin: 0;
+        font-size: 17px;
+        color: #75603f;
+        max-width: 760px;
+      }
+
+      /* ------------------------------------------------------ browser mock */
+
+      .window {
+        position: absolute;
+        left: 140px;
+        top: 252px;
+        width: 1000px;
+        height: 548px;
+        border-radius: 14px 14px 0 0;
+        background: #fff;
+        overflow: hidden;
+        box-shadow:
+          0 2px 6px rgba(78, 52, 12, 0.1),
+          0 30px 70px -18px rgba(78, 52, 12, 0.42);
+      }
+      .titlebar {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        height: 46px;
+        padding: 0 16px;
+        background: #f2f0ee;
+        border-bottom: 1px solid #e2dedb;
+      }
+      .dots { display: flex; gap: 7px; }
+      .dots i { width: 11px; height: 11px; border-radius: 50%; background: #d9d4d0; }
+      .dots i:nth-child(1) { background: #f0655a; }
+      .dots i:nth-child(2) { background: #f2bb44; }
+      .dots i:nth-child(3) { background: #63c757; }
+      .omnibox {
+        flex: 1;
+        max-width: 460px;
+        height: 26px;
+        padding: 0 12px;
+        border-radius: 13px;
+        background: #fff;
+        border: 1px solid #e2dedb;
+        font-size: 12px;
+        line-height: 25px;
+        color: #8a837c;
+      }
+      .puzzle {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .puzzle img { width: 20px; height: 20px; display: block; }
+      .puzzle .ring {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #fff;
+        box-shadow: 0 0 0 2px #ffc23d;
+      }
+
+      /* --------------------------------------------------------- chat mock */
+
+      .app { display: flex; height: 502px; }
+      .rail {
+        width: 210px;
+        padding: 16px 12px;
+        background: #f7f8fa;
+        border-right: 1px solid #eceef1;
+      }
+      .rail h2 {
+        margin: 4px 8px 12px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #9aa1ab;
+      }
+      .rail div {
+        padding: 7px 9px;
+        border-radius: 7px;
+        font-size: 13.5px;
+        color: #52596a;
+      }
+      .rail div.on { background: #e8edff; color: #2f4fbf; font-weight: 600; }
+
+      .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+      .thread { flex: 1; padding: 18px 24px 8px; }
+      .msg { display: flex; gap: 11px; padding: 9px 0; }
+      .av {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        flex: none;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        color: #fff;
+        font-weight: 600;
+      }
+      .msg:nth-child(1) .av { background: #7a8cf0; }
+      .msg:nth-child(2) .av { background: #4bb3a2; }
+      .msg:nth-child(3) .av { background: #e08a54; }
+      .who { font-size: 13.5px; font-weight: 600; color: #1f2328; }
+      .who span { font-weight: 400; color: #9aa1ab; margin-left: 7px; font-size: 12px; }
+      .body { font-size: 14.5px; color: #333a45; }
+      .body em {
+        font-style: normal;
+        font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+      }
+
+      .composer { padding: 0 24px 20px; }
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 46px;
+        padding: 11px 14px;
+        border: 1px solid #d7dbe2;
+        border-radius: 10px;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.15);
+      }
+      .field [contenteditable] {
+        flex: 1;
+        outline: none;
+        font-size: 15px;
+        color: #1f2328;
+        white-space: pre-wrap;
+      }
+      .send {
+        flex: none;
+        padding: 6px 14px;
+        border-radius: 7px;
+        background: #4f7cff;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      /* ---------------------------------------------------------- footnote */
+
+      .feet {
+        display: flex;
+        gap: 28px;
+        margin-top: 18px;
+        font-size: 13.5px;
+        color: #7a5a20;
+      }
+      .feet b { font-weight: 600; color: #5c421a; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <header>
+        <div class="badge"><img src="../icons/icon128.png" alt="" /> Emoji Autocomplete</div>
+        <h1>
+          Type <code>:part</code>, pick <span class="em">🎉</span> — in any box on any site
+        </h1>
+        <p class="sub">
+          A Discord-style suggestion list follows your caret in every input, textarea and chat box.
+        </p>
+
+        <div class="feet">
+          <span><b>2122</b> shortcodes bundled</span>
+          <span><b>:fire:</b> auto-replaces with 🔥</span>
+          <span><b>No</b> network calls, ever</span>
+          <span><b>Per-site</b> off switch</span>
+        </div>
+      </header>
+
+      <div class="window">
+        <div class="titlebar">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <div class="omnibox">app.chat.example.com</div>
+          <div class="puzzle">
+            <div class="ring"><img src="../icons/icon48.png" alt="" /></div>
+          </div>
+        </div>
+
+        <div class="app">
+          <div class="rail">
+            <h2>Channels</h2>
+            <div># general</div>
+            <div class="on"># release-1-2</div>
+            <div># design</div>
+            <div># random</div>
+          </div>
+
+          <div class="main">
+            <div class="thread">
+              <div class="msg">
+                <div class="av">A</div>
+                <div>
+                  <div class="who">Ada <span>10:41</span></div>
+                  <div class="body">staging looks clean, all green <em>✅</em></div>
+                </div>
+              </div>
+              <div class="msg">
+                <div class="av">R</div>
+                <div>
+                  <div class="who">Rin <span>10:42</span></div>
+                  <div class="body">nice — I typed <code>:rocket:</code> and it just became <em>🚀</em></div>
+                </div>
+              </div>
+              <div class="msg">
+                <div class="av">M</div>
+                <div>
+                  <div class="who">Mo <span>10:43</span></div>
+                  <div class="body">shipping in five <em>🔥</em></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer">
+              <div class="field">
+                <div id="composer" contenteditable="true" spellcheck="false">Merging now </div>
+                <div class="send">Send</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="../src/emoji-data.js"></script>
+    <script src="../src/content.js"></script>
+  </body>
+</html>
