@@ -1,0 +1,28 @@
+# Dependency updates, following maxidragon/monorepo docs/practices/dependencies.md.
+#
+# The extension itself has no package manager: it is plain JavaScript with no
+# dependencies, packaged straight from manifest.json, src/ and icons/. The only
+# third-party code in the repository is the actions the publish workflow runs,
+# and that workflow holds the Chrome Web Store credentials.
+#
+# There is no auto-merge: no CI runs on pull requests, so nothing would check
+# a bump before it merged. These PRs wait for a human.
+version: 2
+
+updates:
+  # Actions are pinned to major tags (actions/checkout@v4), so this mostly
+  # catches a major and the occasional retagged action.
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: monthly
+      day: monday # ignored for monthly; kept for readability
+      time: '06:00'
+      timezone: Europe/Warsaw
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      github-actions:
+        patterns:
+          - '*'
